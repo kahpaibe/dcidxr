@@ -58,6 +58,9 @@ const circlesRouteSearchFields = {
 	...circleReleaseSearchFields,
 	includeTracks: z._default(z.optional(z.boolean()), false),
 	favoritesOnly: z._default(z.optional(z.boolean()), false),
+	statuses: z._default(z.optional(z.array(z.enum(circleStatusEnum.enumValues))), [
+		...circleStatusEnum.enumValues,
+	]),
 	circleId: positiveCoercedIdSchema,
 	sort: sortOptionSchema,
 };
@@ -83,11 +86,14 @@ export const fetchCircles = createServerFn({ method: "GET" })
 				searchType,
 				includeTracks,
 				favoritesOnly,
+				statuses,
 				circleId,
 				sort,
 			},
 		}) => {
 			const userId = context.auth.session.user.id;
+			if (statuses.length === 0) return { circles: [] };
+
 			const { sv } = normalizeSearch(search);
 
 			const hasSearch = sv !== undefined;
@@ -150,6 +156,7 @@ export const fetchCircles = createServerFn({ method: "GET" })
 			const where = {
 				...(circleId !== undefined ? { id: circleId } : {}),
 				...(combinedRawWhere ? { RAW: combinedRawWhere } : {}),
+				status: { in: statuses },
 			};
 
 			const circles = await db.query.collectionCircle.findMany({
@@ -162,7 +169,7 @@ export const fetchCircles = createServerFn({ method: "GET" })
 					megaLinks: true,
 					infoLinks: true,
 				},
-				where: Object.keys(where).length > 0 ? where : undefined,
+				where,
 				with: {
 					releases: {
 						columns: { id: true, name: true, megaLink: true },
@@ -195,6 +202,7 @@ export const circlesInfiniteQueryOptions = ({
 	searchType,
 	includeTracks,
 	favoritesOnly,
+	statuses,
 	circleId,
 	sort,
 }: z.input<typeof circlesRouteSearchInput>) => {
@@ -202,7 +210,7 @@ export const circlesInfiniteQueryOptions = ({
 	const effectiveSort = resolveEffectiveSort(sort, hasSearch);
 
 	return infiniteQueryOptions({
-		queryKey: ["circles", search, searchType, includeTracks, favoritesOnly, circleId, sort],
+		queryKey: ["circles", search, searchType, includeTracks, favoritesOnly, statuses, circleId, sort],
 		initialPageParam: undefined as SortPageParam,
 		queryFn: ({ pageParam }) =>
 			fetchCircles({
@@ -211,6 +219,7 @@ export const circlesInfiniteQueryOptions = ({
 					searchType,
 					includeTracks,
 					favoritesOnly,
+					statuses,
 					circleId,
 					sort,
 					...pageParam,

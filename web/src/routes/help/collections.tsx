@@ -14,6 +14,11 @@ function RouteComponent() {
 		<HelpShell title="Help - Collections" backTo="/">
 			<HelpSearchSection />
 
+			<p>
+				Use the status filter to select which circle statuses to show. Unchecking every
+				status shows no results.
+			</p>
+
 			<section aria-labelledby="search-types" className="space-y-2">
 				<h2 id="search-types" className="font-medium">
 					Search types

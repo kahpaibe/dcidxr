@@ -1,3 +1,4 @@
+import { Popover } from "@base-ui/react/popover";
 import {
 	type InfiniteData,
 	noop,
@@ -12,6 +13,7 @@ import { lazy, Suspense, useState } from "react";
 import { requireSession } from "@/auth/func";
 
 import { Button } from "@/components/button";
+import { Checkbox } from "@/components/checkbox";
 import { FilterSelect } from "@/components/filter-select";
 import { PageShell, ServerMetaFooter } from "@/components/page-shell";
 import { InfiniteResultsSection, ResultListItem, ResultsFallback } from "@/components/results-list";
@@ -32,9 +34,9 @@ import { toggleFavoriteCircle } from "@/queries/favorites";
 import { COLLECTIONS_META_KEYS, serverMetaQueryOptions } from "@/queries/meta";
 import { resolveEffectiveSort } from "@/queries/search-helpers";
 
-import { SEARCH_TYPE_ITEMS } from "@/utils/grammar";
+import { CIRCLE_STATUS_ITEMS, SEARCH_TYPE_ITEMS } from "@/utils/grammar";
 
-import type { SearchType } from "@/types/circle";
+import type { CircleStatus, SearchType } from "@/types/circle";
 
 import { useSearchNavigation } from "@/hooks/use-search-navigation";
 
@@ -64,6 +66,7 @@ export const Route = createFileRoute("/")({
 					searchType: deps.searchType,
 					includeTracks: deps.includeTracks,
 					favoritesOnly: deps.favoritesOnly,
+					statuses: deps.statuses,
 					circleId: deps.circleId,
 					sort: deps.sort,
 				}),
@@ -123,7 +126,7 @@ function RouteComponent() {
 }
 
 function Form({ isAdmin, onOpenCreate }: { isAdmin: boolean; onOpenCreate: () => void }) {
-	const { search, searchType, includeTracks, favoritesOnly, circleId, sort } = Route.useSearch();
+	const { search, searchType, includeTracks, favoritesOnly, statuses, circleId, sort } = Route.useSearch();
 
 	const hasSearch = Boolean(search?.trim());
 	const effectiveSort = resolveEffectiveSort(sort, hasSearch);
@@ -131,7 +134,7 @@ function Form({ isAdmin, onOpenCreate }: { isAdmin: boolean; onOpenCreate: () =>
 	const { inputRef, queueSearchPreload, navigateWithSearch, handleSubmit } = useSearchNavigation({
 		to: "/",
 		debouncerKey: "HandleSearchChange",
-		currentSearch: { search, searchType, includeTracks, favoritesOnly, circleId, sort },
+		currentSearch: { search, searchType, includeTracks, favoritesOnly, statuses, circleId, sort },
 	});
 
 	return (
@@ -141,8 +144,8 @@ function Form({ isAdmin, onOpenCreate }: { isAdmin: boolean; onOpenCreate: () =>
 				className={cn(
 					"items-center gap-1",
 					isAdmin
-						? "grid-cols-[7rem_1fr_auto_auto] md:grid-cols-[7rem_1fr_9.5rem_auto_auto_auto]"
-						: "grid-cols-[7rem_1fr_auto_auto] md:grid-cols-[7rem_1fr_9.5rem_auto_auto]",
+						? "grid-cols-[7rem_1fr_auto_auto] md:grid-cols-[7rem_1fr_9rem_9.5rem_auto_auto_auto]"
+						: "grid-cols-[7rem_1fr_auto_auto] md:grid-cols-[7rem_1fr_9rem_9.5rem_auto_auto]",
 				)}
 			>
 				<FilterSelect<SearchType>
@@ -151,6 +154,7 @@ function Form({ isAdmin, onOpenCreate }: { isAdmin: boolean; onOpenCreate: () =>
 					value={searchType}
 					ariaLabel="Search type"
 					placeholder="Query"
+					triggerClassName="col-span-1"
 					onValueChange={(value) => navigateWithSearch({ searchType: value })}
 				/>
 
@@ -160,16 +164,19 @@ function Form({ isAdmin, onOpenCreate }: { isAdmin: boolean; onOpenCreate: () =>
 					inputRef={inputRef}
 					placeholder="Search..."
 					defaultValue={search}
-					className={cn(
-						"order-998 md:col-span-1 md:order-[unset]",
-						isAdmin ? "col-span-3" : "col-span-full",
-					)}
+					className="col-span-3 md:col-span-1"
 					onChange={(value) => queueSearchPreload.maybeExecute(value)}
+				/>
+
+				<StatusFilter
+					statuses={statuses}
+					onChange={(next) => navigateWithSearch({ statuses: next })}
 				/>
 
 				<SortSelect
 					value={effectiveSort}
 					showRelevance={hasSearch}
+					triggerClassName="col-span-2 md:col-span-1"
 					onValueChange={(value) => navigateWithSearch({ sort: value })}
 				/>
 
@@ -207,7 +214,6 @@ function Form({ isAdmin, onOpenCreate }: { isAdmin: boolean; onOpenCreate: () =>
 						size="icon"
 						aria-label="Add circle"
 						title="Add circle"
-						className="order-last"
 						onClick={onOpenCreate}
 					>
 						<span className="iconify lucide--plus" aria-hidden="true" />
@@ -224,6 +230,7 @@ function Form({ isAdmin, onOpenCreate }: { isAdmin: boolean; onOpenCreate: () =>
 						searchType,
 						includeTracks,
 						favoritesOnly,
+						statuses,
 						circleId: undefined,
 						sort,
 					}}
@@ -231,6 +238,79 @@ function Form({ isAdmin, onOpenCreate }: { isAdmin: boolean; onOpenCreate: () =>
 				/>
 			)}
 		</>
+	);
+}
+
+function StatusFilter({
+	statuses,
+	onChange,
+}: {
+	statuses: CircleStatus[];
+	onChange: (statuses: CircleStatus[]) => void;
+}) {
+	// Keep rapid changes together while the route navigation is pending.
+	const routeKey = statuses.join(",");
+	const [draft, setDraft] = useState({ routeKey, selection: statuses });
+	if (draft.routeKey !== routeKey) {
+		setDraft({ routeKey, selection: statuses });
+	}
+	const selection = draft.routeKey === routeKey ? draft.selection : statuses;
+
+	const selected = CIRCLE_STATUS_ITEMS.filter((item) => selection.includes(item.value));
+	const label =
+		selected.length === CIRCLE_STATUS_ITEMS.length
+			? "All statuses"
+			: selected.length === 0
+				? "No statuses"
+				: selected.length === 1
+					? selected[0].label
+					: `${selected.length} statuses`;
+
+	return (
+		<Popover.Root>
+			<Popover.Trigger
+				aria-label={`Circle status: ${label}`}
+				className="col-span-2 flex h-8 w-full items-center justify-between gap-1.5 rounded-md border border-input bg-transparent py-2 pr-2 pl-2.5 text-xs whitespace-nowrap outline-none focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/50 md:col-span-1 dark:bg-input/30 dark:hover:bg-input/50"
+			>
+				{label}
+				<span
+					aria-hidden="true"
+					className="pointer-events-none iconify size-4 shrink-0 text-muted-foreground lucide--chevron-down"
+				/>
+			</Popover.Trigger>
+			<Popover.Portal>
+				<Popover.Positioner sideOffset={4} align="start" className="z-50">
+					<Popover.Popup
+						aria-label="Circle status"
+						className="min-w-36 rounded-lg bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10"
+					>
+						<fieldset>
+							<legend className="sr-only">Circle status</legend>
+							{CIRCLE_STATUS_ITEMS.map((item) => (
+								<label
+									key={item.value}
+									className="flex min-h-11 cursor-pointer items-center gap-2 rounded-sm px-2 text-xs hover:bg-accent"
+								>
+									<Checkbox
+										checked={selection.includes(item.value)}
+										onCheckedChange={(checked) => {
+											const next = CIRCLE_STATUS_ITEMS.filter((option) =>
+												option.value === item.value
+													? checked
+													: selection.includes(option.value),
+											).map((option) => option.value);
+											setDraft({ routeKey, selection: next });
+											onChange(next);
+										}}
+									/>
+									{item.label}
+								</label>
+							))}
+						</fieldset>
+					</Popover.Popup>
+				</Popover.Positioner>
+			</Popover.Portal>
+		</Popover.Root>
 	);
 }
 
@@ -244,13 +324,14 @@ function Results({
 	onDelete: (circle: { id: number; name: string }) => void;
 }) {
 	const queryClient = useQueryClient();
-	const { search, searchType, includeTracks, favoritesOnly, circleId, sort } = Route.useSearch();
+	const { search, searchType, includeTracks, favoritesOnly, statuses, circleId, sort } = Route.useSearch();
 	const { data, hasNextPage, fetchNextPage, isFetchingNextPage } = useSuspenseInfiniteQuery(
 		circlesInfiniteQueryOptions({
 			search,
 			searchType,
 			includeTracks,
 			favoritesOnly,
+			statuses,
 			circleId,
 			sort,
 		}),
