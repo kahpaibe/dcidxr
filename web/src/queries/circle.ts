@@ -169,7 +169,7 @@ export const fetchCircles = createServerFn({ method: "GET" })
 					megaLinks: true,
 					infoLinks: true,
 				},
-				where,
+				where: Object.keys(where).length > 0 ? where : undefined,
 				with: {
 					releases: {
 						columns: { id: true, name: true, megaLink: true },

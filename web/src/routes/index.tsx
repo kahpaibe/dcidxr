@@ -154,7 +154,6 @@ function Form({ isAdmin, onOpenCreate }: { isAdmin: boolean; onOpenCreate: () =>
 					value={searchType}
 					ariaLabel="Search type"
 					placeholder="Query"
-					triggerClassName="col-span-1"
 					onValueChange={(value) => navigateWithSearch({ searchType: value })}
 				/>
 
