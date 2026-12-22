@@ -210,7 +210,16 @@ export const circlesInfiniteQueryOptions = ({
 	const effectiveSort = resolveEffectiveSort(sort, hasSearch);
 
 	return infiniteQueryOptions({
-		queryKey: ["circles", search, searchType, includeTracks, favoritesOnly, statuses, circleId, sort],
+		queryKey: [
+			"circles",
+			search,
+			searchType,
+			includeTracks,
+			favoritesOnly,
+			statuses,
+			circleId,
+			sort,
+		],
 		initialPageParam: undefined as SortPageParam,
 		queryFn: ({ pageParam }) =>
 			fetchCircles({

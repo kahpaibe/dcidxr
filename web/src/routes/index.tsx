@@ -141,7 +141,8 @@ function RouteComponent() {
 }
 
 function Form({ isAdmin, onOpenCreate }: { isAdmin: boolean; onOpenCreate: () => void }) {
-	const { search, searchType, includeTracks, favoritesOnly, statuses, circleId, sort } = Route.useSearch();
+	const { search, searchType, includeTracks, favoritesOnly, statuses, circleId, sort } =
+		Route.useSearch();
 
 	const hasSearch = Boolean(search?.trim());
 	const effectiveSort = resolveEffectiveSort(sort, hasSearch);
@@ -149,7 +150,15 @@ function Form({ isAdmin, onOpenCreate }: { isAdmin: boolean; onOpenCreate: () =>
 	const { inputRef, queueSearchPreload, navigateWithSearch, handleSubmit } = useSearchNavigation({
 		to: "/",
 		debouncerKey: "HandleSearchChange",
-		currentSearch: { search, searchType, includeTracks, favoritesOnly, statuses, circleId, sort },
+		currentSearch: {
+			search,
+			searchType,
+			includeTracks,
+			favoritesOnly,
+			statuses,
+			circleId,
+			sort,
+		},
 	});
 
 	return (
@@ -338,7 +347,8 @@ function Results({
 	onDelete: (circle: { id: number; name: string }) => void;
 }) {
 	const queryClient = useQueryClient();
-	const { search, searchType, includeTracks, favoritesOnly, statuses, circleId, sort } = Route.useSearch();
+	const { search, searchType, includeTracks, favoritesOnly, statuses, circleId, sort } =
+		Route.useSearch();
 	const { data, hasNextPage, fetchNextPage, isFetchingNextPage } = useSuspenseInfiniteQuery(
 		circlesInfiniteQueryOptions({
 			search,
