@@ -6,7 +6,7 @@ import {
 	useQueryClient,
 	useSuspenseInfiniteQuery,
 } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, stripSearchParams } from "@tanstack/react-router";
 import { cn } from "cn";
 import { lazy, Suspense, useState } from "react";
 
@@ -53,6 +53,21 @@ const DeleteCircleDialog = lazy(() =>
 
 export const Route = createFileRoute("/")({
 	validateSearch: circlesRouteSearchInput,
+	search: {
+		middlewares: [
+			({ search, next, meta }) => {
+				const result = next(search);
+				if (CIRCLE_STATUS_ITEMS.every((item) => result.statuses?.includes(item.value))) {
+					return stripSearchParams<typeof result>({ statuses: result.statuses })({
+						search: result,
+						next: () => result,
+						meta,
+					});
+				}
+				return result;
+			},
+		],
+	},
 	head: () => ({
 		meta: [{ title: "Collections | Doujin Cafe Indexer" }],
 	}),
